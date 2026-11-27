@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 
 /**
  * Aggregate root for the Artificial Neural Network.
@@ -82,6 +83,32 @@ public class NeuralNetwork {
     public void internalAddLayer(Layer layer) {
         Objects.requireNonNull(layer, "Layer cannot be null");
         layers.add(layer);
+    }
+
+    /**
+     * Dynamically decorates a layer at the given position.
+     *
+     * <p>The factory receives the current layer and must return a layer that wraps
+     * or replaces it. This is the integration point for the Decorator pattern:
+     * behaviour such as logging, dropout or normalization can be attached at runtime
+     * without changing the concrete {@code InputLayer}, {@code HiddenLayer} or
+     * {@code OutputLayer} classes.</p>
+     *
+     * @param index zero-based layer index
+     * @param decoratorFactory factory applied to the current layer
+     * @throws IndexOutOfBoundsException if the index is invalid
+     * @throws NullPointerException if the factory is null or returns null
+     */
+    public void decorateLayer(int index, Function<Layer, Layer> decoratorFactory) {
+        Objects.checkIndex(index, layers.size());
+        Objects.requireNonNull(decoratorFactory, "Decorator factory cannot be null");
+
+        Layer current = layers.get(index);
+        Layer decorated = Objects.requireNonNull(
+                decoratorFactory.apply(current),
+                "Decorator factory returned null"
+        );
+        layers.set(index, decorated);
     }
 
     /**

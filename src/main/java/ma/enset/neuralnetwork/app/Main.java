@@ -1,6 +1,8 @@
 package ma.enset.neuralnetwork.app;
 
 import ma.enset.neuralnetwork.builder.NeuralNetworkBuilder;
+import ma.enset.neuralnetwork.decorator.LoggingLayerDecorator;
+import ma.enset.neuralnetwork.decorator.NormalizationLayerDecorator;
 import ma.enset.neuralnetwork.domain.NeuralNetwork;
 import ma.enset.neuralnetwork.domain.Neuron;
 import ma.enset.neuralnetwork.domain.layer.Layer;
@@ -15,10 +17,11 @@ import java.util.Arrays;
 /**
  * Main application demonstrator executing the end-to-end workflow:
  * 1. Network topology construction (3-5-2 reference MLP from Figure 11.1)
- * 2. Observer pattern dashboard integration
- * 3. Lifecycle transitions (Construction -> Training -> Trained)
- * 4. Forward propagation and prediction
- * 5. AspectJ AOP logging and security verification
+ * 2. Decorator pattern: dynamic normalization + logging on the hidden layer
+ * 3. Observer pattern dashboard integration
+ * 4. Lifecycle transitions (Construction -> Training -> Trained)
+ * 5. Forward propagation and prediction with per-neuron bias terms
+ * 6. AspectJ AOP logging and security verification
  */
 public class Main {
 
@@ -35,12 +38,25 @@ public class Main {
                 .addHiddenLayer(5, new SigmoidActivation())
                 .addOutputLayer(2, new SigmoidActivation())
                 .withDeterministicWeights(42L)
+                .withDeterministicBiases(42L)
                 .build();
+
+        double minBias = network.getLayers().stream()
+                .flatMap(layer -> layer.getNeurons().stream())
+                .mapToDouble(Neuron::getBias)
+                .min()
+                .orElse(0.0);
+        double maxBias = network.getLayers().stream()
+                .flatMap(layer -> layer.getNeurons().stream())
+                .mapToDouble(Neuron::getBias)
+                .max()
+                .orElse(0.0);
 
         System.out.printf("Network ID        : %s%n", network.getId());
         System.out.printf("Total Layers      : %d%n", network.getLayers().size());
         System.out.printf("Total Neurons     : %d (Expected: 10)%n", network.getNeuronCount());
         System.out.printf("Total Connections : %d (Expected: 25)%n", network.getConnectionCount());
+        System.out.printf("Bias Range        : [%.4f, %.4f]%n", minBias, maxBias);
         System.out.printf("Initial State     : %s%n%n", network.getCurrentState().getStateName());
 
         // Detail layers and neuron IDs matching Figure 11.1
@@ -53,22 +69,30 @@ public class Main {
         }
         System.out.println();
 
-        // 2. OBSERVER PATTERN: Registering Dashboard Observer
-        System.out.println("--- 2. REGISTERING DASHBOARD OBSERVER ---");
+        // 2. DECORATOR PATTERN: Dynamically attaching behaviour to the hidden layer
+        System.out.println("--- 2. ATTACHING DYNAMIC LAYER DECORATORS ---");
+        network.decorateLayer(1, layer -> new LoggingLayerDecorator(
+                new NormalizationLayerDecorator(layer)
+        ));
+        System.out.println("Hidden layer decorated with normalization + output logging.");
+        System.out.println("Decorator chain: LoggingLayerDecorator -> NormalizationLayerDecorator -> HiddenLayer\n");
+
+        // 3. OBSERVER PATTERN: Registering Dashboard Observer
+        System.out.println("--- 3. REGISTERING DASHBOARD OBSERVER ---");
         DashboardObserver dashboard = new DashboardObserver("ENSET-MONITORING-DASHBOARD");
         network.addObserver(dashboard);
         System.out.println("Dashboard observer successfully registered.\n");
 
-        // 3. STATE & SECURITY: Training Workflow under TRAINER Role
-        System.out.println("--- 3. EXECUTING TRAINING WORKFLOW (ROLE: TRAINER) ---");
+        // 4. STATE & SECURITY: Training Workflow under TRAINER Role
+        System.out.println("--- 4. EXECUTING TRAINING WORKFLOW (ROLE: TRAINER) ---");
         try (var ignored = SecurityContext.runAs("trainer_expert", Role.TRAINER)) {
             System.out.println("Current Principal: " + SecurityContext.getPrincipal());
             network.train();
         }
         System.out.printf("Current Network State after training: %s%n%n", network.getCurrentState().getStateName());
 
-        // 4. PREDICTION: Forward Propagation under USER Role
-        System.out.println("--- 4. EXECUTING PREDICTION (ROLE: USER) ---");
+        // 5. PREDICTION: Forward Propagation under USER Role
+        System.out.println("--- 5. EXECUTING PREDICTION (ROLE: USER) ---");
         double[] inputVector = {0.5, 0.8, 0.2};
         double[] outputVector;
         try (var ignored = SecurityContext.runAs("student_user", Role.USER)) {
@@ -78,8 +102,8 @@ public class Main {
             System.out.printf("Output Vector (y0, y1)      : %s%n%n", Arrays.toString(outputVector));
         }
 
-        // 5. SECURITY ASPECT: Testing Authorization Denials
-        System.out.println("--- 5. TESTING SECURITY ENFORCEMENT & ACCESS CONTROL ---");
+        // 6. SECURITY ASPECT: Testing Authorization Denials
+        System.out.println("--- 6. TESTING SECURITY ENFORCEMENT & ACCESS CONTROL ---");
 
         // Scenario A: Anonymous access rejected
         System.out.println("Scenario A: Attempting prediction without authentication...");
@@ -100,8 +124,8 @@ public class Main {
             System.out.printf("PASSED: Access correctly blocked by SecurityAspect: %s%n", e.getMessage());
         }
 
-        // 6. DASHBOARD EVENT HISTORY
-        System.out.println("\n--- 6. DASHBOARD OBSERVER RECORDED NOTIFICATIONS ---");
+        // 7. DASHBOARD EVENT HISTORY
+        System.out.println("\n--- 7. DASHBOARD OBSERVER RECORDED NOTIFICATIONS ---");
         dashboard.getHistory().forEach(event -> System.out.println("  * " + event));
 
         System.out.println("\n===============================================================================");

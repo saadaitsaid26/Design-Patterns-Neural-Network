@@ -1,5 +1,6 @@
 package ma.enset.neuralnetwork.state;
 
+import ma.enset.neuralnetwork.decorator.LayerDecorator;
 import ma.enset.neuralnetwork.domain.NeuralNetwork;
 import ma.enset.neuralnetwork.domain.layer.InputLayer;
 import ma.enset.neuralnetwork.domain.layer.Layer;
@@ -32,12 +33,14 @@ public class TrainedState implements NetworkState {
             throw new IllegalStateException("Neural network has no layers");
         }
 
-        Layer firstLayer = layers.get(0);
+        // Decorators may wrap the first and last layers; validate and use the
+        // innermost concrete layer for input injection and output extraction.
+        Layer firstLayer = unwrap(layers.get(0));
         if (!(firstLayer instanceof InputLayer inputLayer)) {
             throw new IllegalStateException("First layer must be an InputLayer");
         }
 
-        Layer lastLayer = layers.get(layers.size() - 1);
+        Layer lastLayer = unwrap(layers.get(layers.size() - 1));
         if (!(lastLayer instanceof OutputLayer outputLayer)) {
             throw new IllegalStateException("Last layer must be an OutputLayer");
         }
@@ -53,13 +56,23 @@ public class TrainedState implements NetworkState {
         // 2. Set inputs into the input layer
         inputLayer.setInputs(input);
 
-        // 3. Propagate forward layer by layer
+        // 3. Propagate forward layer by layer (decorators on the input layer are
+        //    also invoked so their behaviour applies to the injected features)
+        layers.get(0).computeForward();
         for (int i = 1; i < layers.size(); i++) {
             layers.get(i).computeForward();
         }
 
         // 4. Extract and return output vector
         return outputLayer.getOutputs();
+    }
+
+    private static Layer unwrap(Layer layer) {
+        Layer current = layer;
+        while (current instanceof LayerDecorator decorator) {
+            current = decorator.getDelegate();
+        }
+        return current;
     }
 
     @Override

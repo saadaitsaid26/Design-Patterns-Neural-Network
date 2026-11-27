@@ -17,9 +17,10 @@ The system demonstrates the practical application of classic **Gang of Four (GoF
 |---|---|---|
 | **Strategy (GoF)** | Interchangeable scalar and vector activation functions without modifying the `Neuron` or `Layer` classes (Open/Closed Principle). | `ActivationFunction`, `SigmoidActivation`, `IdentityActivation`, `ReLUActivation`, `VectorActivationFunction`, `SoftmaxActivation` |
 | **Adapter (GoF)** | Seamless integration of a legacy mathematical activation library without modifying its original source code. | `LegacyActivation` (Adaptee), `LegacySigmoid`, `LegacyActivationAdapter` (Adapter) |
+| **Decorator (GoF)** | Dynamically attaches extra behaviour (output logging, dropout, layer normalization) to any layer at runtime without modifying its concrete class. | `LayerDecorator`, `LoggingLayerDecorator`, `DropoutLayerDecorator`, `NormalizationLayerDecorator` |
 | **State (GoF)** | Encapsulation of the network lifecycle (`Construction` $\to$ `Training` $\to$ `Trained`). Rejects predictions prior to training and supports retraining. | `NetworkState`, `ConstructionState`, `TrainingState`, `TrainedState` |
 | **Observer (GoF)** | Decoupled notification mechanism alerting dependent components (dashboards, monitoring services) on every state transition. | `NetworkObserver`, `NetworkStateChangedEvent`, `DashboardObserver` |
-| **Builder (Creational)** | Safe, declarative, and validated construction of complex neural network topologies with deterministic weight initialization. | `NeuralNetworkBuilder` |
+| **Builder (Creational)** | Safe, declarative, and validated construction of complex neural network topologies with deterministic weight and bias initialization. | `NeuralNetworkBuilder` |
 | **Factory (Creational)** | Centralized lookup and instantiation of activation functions by type or case-insensitive string alias. | `ActivationFunctionFactory`, `ActivationType` |
 | **AOP (AspectJ)** | Non-intrusive method execution logging with execution timing and Role-Based Access Control (RBAC) security enforcement. | `LoggingAspect`, `SecurityAspect`, `@RequiresRole`, `SecurityContext` |
 
@@ -33,6 +34,7 @@ The system models and validates the classical feed-forward architecture:
 - **Output Layer**: 2 neurons (`31`, `32`), each connected to the 5 hidden neurons ($5 \times 2 = 10$ connections), producing the output vector $Y = [y_0, y_1]$.
 - **Totals**: Exactly **10 neurons** and **25 connections**.
 - **Weight Invariant**: Every connection enforces the strict invariant $0.0 \le W \le 1.0$.
+- **Bias Term**: Each neuron owns a bias $b$ and computes $S = \sum X_i W_i + b$ before applying its activation function. Biases are zero by default and can be initialized to a constant or pseudo-random deterministic values through the builder.
 
 ---
 
@@ -52,7 +54,7 @@ The system models and validates the classical feed-forward architecture:
 mvn clean compile
 ```
 
-### 5.2 Running the Full Automated Test Suite (39 Tests)
+### 5.2 Running the Full Automated Test Suite (50 Tests)
 ```powershell
 mvn test
 ```
@@ -82,31 +84,37 @@ java -javaagent:~/.m2/repository/org/aspectj/aspectjweaver/1.9.22/aspectjweaver-
   Neural Network Modeling & Implementation - Java Design Patterns & AspectJ
 ===============================================================================
 
---- 1. BUILDING 3-5-2 REFERENCE TOPOLOGY ---
+--- 1. BUILDING 3-5-2 REFERENCE TOPOLOGY (FIGURE 11.1) ---
 Network ID        : NN-3-5-2-REF
 Total Layers      : 3
 Total Neurons     : 10 (Expected: 10)
 Total Connections : 25 (Expected: 25)
+Bias Range        : [-0.4485, 0.8067]
 Initial State     : Construction
 
---- 2. REGISTERING DASHBOARD OBSERVER ---
+--- 2. ATTACHING DYNAMIC LAYER DECORATORS ---
+Hidden layer decorated with normalization + output logging.
+Decorator chain: LoggingLayerDecorator -> NormalizationLayerDecorator -> HiddenLayer
+
+--- 3. REGISTERING DASHBOARD OBSERVER ---
 Dashboard observer successfully registered.
 
---- 3. EXECUTING TRAINING WORKFLOW (ROLE: TRAINER) ---
+--- 4. EXECUTING TRAINING WORKFLOW (ROLE: TRAINER) ---
 Current Principal: AuthenticatedPrincipal[user='trainer_expert', roles=[TRAINER]]
 [ENSET-MONITORING-DASHBOARD] >>> NOTIFICATION: Network 'NN-3-5-2-REF' transitioned [Construction -> Training] (Neurons: 10, Connections: 25)
 [ENSET-MONITORING-DASHBOARD] >>> NOTIFICATION: Network 'NN-3-5-2-REF' transitioned [Training -> Trained] (Neurons: 10, Connections: 25)
 Current Network State after training: Trained
 
---- 4. EXECUTING PREDICTION (ROLE: USER) ---
+--- 5. EXECUTING PREDICTION (ROLE: USER) ---
 Current Principal: AuthenticatedPrincipal[user='student_user', roles=[USER]]
 Input Vector (X0, X1, X2)   : [0.5, 0.8, 0.2]
 [SECURITY][GRANTED] User 'student_user' authorized for 'NeuralNetwork.predict(..)'
 [LOGGING][START] NeuralNetwork.predict(..)
-[LOGGING][SUCCESS] NeuralNetwork.predict(..) - Duration: 2.660 ms
-Output Vector (y0, y1)      : [0.909343, 0.759048]
+[DECORATOR][LOG] Layer 'Hidden Layer 1' outputs: [11=0.091599, 12=0.711798, 13=1.369690, 14=-1.438501, 15=-0.734585]
+[LOGGING][SUCCESS] NeuralNetwork.predict(..) - Duration: 10.768 ms
+Output Vector (y0, y1)      : [0.5000196016152539, 0.7066647743000363]
 
---- 5. TESTING SECURITY ENFORCEMENT & ACCESS CONTROL ---
+--- 6. TESTING SECURITY ENFORCEMENT & ACCESS CONTROL ---
 Scenario A: Attempting prediction without authentication...
 [SECURITY][DENIED] Anonymous user attempted to invoke 'NeuralNetwork.predict(..)' requiring roles: [USER, ADMIN]
 PASSED: Access correctly blocked by SecurityAspect.
@@ -134,6 +142,7 @@ design-patterns-neural-network/
 │   │   │   │   └── layer/                    # Layer hierarchy: InputLayer, HiddenLayer, OutputLayer
 │   │   │   ├── strategy/                     # Strategy pattern: ActivationFunction, Sigmoid, ReLU, Softmax
 │   │   │   ├── adapter/                      # Adapter pattern: LegacyActivation, LegacyActivationAdapter
+│   │   │   ├── decorator/                    # Decorator pattern: LayerDecorator, Logging, Dropout, Normalization
 │   │   │   ├── state/                        # State pattern: ConstructionState, TrainingState, TrainedState
 │   │   │   ├── observer/                     # Observer pattern: NetworkStateChangedEvent, DashboardObserver
 │   │   │   ├── factory/                      # Factory pattern: ActivationFunctionFactory, ActivationType
@@ -143,7 +152,7 @@ design-patterns-neural-network/
 │   │   │   └── app/                          # Main demonstrator entry point
 │   │   └── resources/META-INF/aop.xml        # AspectJ Load-Time Weaving configuration
 │   │
-│   └── test/java/ma/enset/neuralnetwork/     # 11 JUnit 5 test suites (39 unit & integration tests)
+│   └── test/java/ma/enset/neuralnetwork/     # 12 JUnit 5 test suites (50 unit & integration tests)
 ```
 
 ---
