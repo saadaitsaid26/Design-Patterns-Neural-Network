@@ -1,0 +1,16 @@
+<aspectj>
+    <aspects>
+        <aspect name="ma.enset.neuralnetwork.aspect.LoggingAspect"/>
+        <aspect name="ma.enset.neuralnetwork.aspect.SecurityAspect"/>
+    </aspects>
+
+    <weaver options="-verbose -showWeaveInfo">
+        <!-- Target classes to weave -->
+        <include within="ma.enset.neuralnetwork..*"/>
+
+        <!-- Exclude aspect infrastructure and internal loggers to prevent recursion -->
+        <exclude within="ma.enset.neuralnetwork.aspect..*"/>
+        <exclude within="ma.enset.neuralnetwork.security.SecurityContext"/>
+        <exclude within="ma.enset.neuralnetwork.security.AuthenticatedPrincipal"/>
+    </weaver>
+</aspectj>
