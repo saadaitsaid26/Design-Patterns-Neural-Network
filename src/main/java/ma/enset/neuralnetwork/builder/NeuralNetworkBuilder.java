@@ -27,6 +27,7 @@ public class NeuralNetworkBuilder {
     private final String networkId;
     private final List<LayerConfig> layerConfigs = new ArrayList<>();
     private WeightStrategy weightStrategy = new DeterministicRandomWeightStrategy(42L);
+    private BiasStrategy biasStrategy = new ZeroBiasStrategy();
 
     public NeuralNetworkBuilder(String networkId) {
         this.networkId = Objects.requireNonNull(networkId, "networkId cannot be null");
@@ -126,6 +127,39 @@ public class NeuralNetworkBuilder {
     }
 
     /**
+     * Configures deterministic pseudo-random bias initialization with a fixed seed.
+     * Bias values are drawn from [-1.0, 1.0].
+     *
+     * @param seed random seed
+     * @return builder instance
+     */
+    public NeuralNetworkBuilder withDeterministicBiases(long seed) {
+        this.biasStrategy = new DeterministicRandomBiasStrategy(seed);
+        return this;
+    }
+
+    /**
+     * Configures the same constant bias for every neuron.
+     *
+     * @param bias finite bias value
+     * @return builder instance
+     */
+    public NeuralNetworkBuilder withConstantBias(double bias) {
+        this.biasStrategy = new ConstantBiasStrategy(bias);
+        return this;
+    }
+
+    /**
+     * Resets bias initialization to zero (the default).
+     *
+     * @return builder instance
+     */
+    public NeuralNetworkBuilder withZeroBiases() {
+        this.biasStrategy = new ZeroBiasStrategy();
+        return this;
+    }
+
+    /**
      * Configures constant weights across all connections.
      *
      * @param weight constant weight in [0.0, 1.0]
@@ -179,6 +213,7 @@ public class NeuralNetworkBuilder {
             for (int neuronIdx = 1; neuronIdx <= config.size(); neuronIdx++) {
                 String neuronId = String.format("%d%d", prefix, neuronIdx);
                 Neuron neuron = new Neuron(neuronId, config.activationFunction());
+                neuron.setBias(biasStrategy.getBias(layerIdx, neuronIdx - 1));
                 layer.addNeuron(neuron);
             }
 
@@ -238,6 +273,7 @@ public class NeuralNetworkBuilder {
                 .addHiddenLayer(5, new SigmoidActivation())
                 .addOutputLayer(2, new SigmoidActivation())
                 .withDeterministicWeights(seed)
+                .withDeterministicBiases(seed)
                 .build();
     }
 
@@ -253,6 +289,7 @@ public class NeuralNetworkBuilder {
                 .addHiddenLayer(5, new SigmoidActivation())
                 .addOutputLayer(2, new SigmoidActivation())
                 .withConstantWeights(weight)
+                .withZeroBiases()
                 .build();
     }
 
@@ -270,8 +307,50 @@ public class NeuralNetworkBuilder {
             String name
     ) {}
 
+    public interface BiasStrategy {
+        double getBias(int layerIndex, int neuronIndex);
+    }
+
     public interface WeightStrategy {
         double getWeight(int layerIndex, int srcNeuronIndex, int dstNeuronIndex, int srcLayerSize, int dstLayerSize);
+    }
+
+    private static class ZeroBiasStrategy implements BiasStrategy {
+        @Override
+        public double getBias(int layerIndex, int neuronIndex) {
+            return 0.0;
+        }
+    }
+
+    private static class ConstantBiasStrategy implements BiasStrategy {
+        private final double bias;
+
+        public ConstantBiasStrategy(double bias) {
+            if (Double.isNaN(bias) || Double.isInfinite(bias)) {
+                throw new IllegalArgumentException("Bias must be a finite number");
+            }
+            this.bias = bias;
+        }
+
+        @Override
+        public double getBias(int layerIndex, int neuronIndex) {
+            return bias;
+        }
+    }
+
+    private static class DeterministicRandomBiasStrategy implements BiasStrategy {
+        private final Random random;
+
+        public DeterministicRandomBiasStrategy(long seed) {
+            this.random = new Random(seed);
+        }
+
+        @Override
+        public double getBias(int layerIndex, int neuronIndex) {
+            // Uniform value in [-1.0, 1.0], bounded to 4 decimal places
+            double b = (random.nextDouble() * 2.0) - 1.0;
+            return Math.round(b * 10000.0) / 10000.0;
+        }
     }
 
     private static class DeterministicRandomWeightStrategy implements WeightStrategy {

@@ -11,6 +11,52 @@ import static org.assertj.core.api.Assertions.*;
 class NeuronComputationTest {
 
     @Test
+    @DisplayName("Calcul exact de la somme pondérée biaisée S = sum(Xi * Wi) + b")
+    void testBiasedWeightedSumCalculation() {
+        Neuron input1 = new Neuron("IN1");
+        Neuron input2 = new Neuron("IN2");
+
+        input1.setValue(2.0);
+        input2.setValue(4.0);
+
+        Neuron target = new Neuron("H1", new IdentityActivation(), 0.6);
+        target.addIncomingConnection(new Connection(input1, target, 0.1));
+        target.addIncomingConnection(new Connection(input2, target, 0.5));
+
+        // S = 2.0 * 0.1 + 4.0 * 0.5 + 0.6 = 0.2 + 2.0 + 0.6 = 2.8
+        assertThat(target.computeWeightedSum()).isCloseTo(2.8, within(1e-9));
+
+        target.activate();
+        assertThat(target.getValue()).isCloseTo(2.8, within(1e-9));
+
+        target.setActivationFunction(new SigmoidActivation());
+        target.activate();
+        assertThat(target.getValue()).isCloseTo(1.0 / (1.0 + Math.exp(-2.8)), within(1e-9));
+    }
+
+    @Test
+    @DisplayName("Le biais est accessible, modifiable et validé")
+    void testBiasAccessorsAndValidation() {
+        Neuron neuron = new Neuron("N1");
+
+        assertThat(neuron.getBias()).isEqualTo(0.0);
+
+        neuron.setBias(-1.25);
+        assertThat(neuron.getBias()).isEqualTo(-1.25);
+
+        neuron.updateBias(0.5);
+        assertThat(neuron.getBias()).isEqualTo(-0.75);
+
+        assertThatThrownBy(() -> neuron.setBias(Double.NaN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("bias");
+
+        assertThatThrownBy(() -> neuron.setBias(Double.POSITIVE_INFINITY))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("bias");
+    }
+
+    @Test
     @DisplayName("Calcul exact de la somme pondérée S = sum(Xi * Wi)")
     void testWeightedSumCalculation() {
         Neuron input1 = new Neuron("IN1");

@@ -1,11 +1,14 @@
 package ma.enset.neuralnetwork.builder;
 
 import ma.enset.neuralnetwork.domain.NeuralNetwork;
+import ma.enset.neuralnetwork.domain.Neuron;
 import ma.enset.neuralnetwork.strategy.IdentityActivation;
 import ma.enset.neuralnetwork.strategy.ReLUActivation;
 import ma.enset.neuralnetwork.strategy.SigmoidActivation;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -48,6 +51,57 @@ class NeuralNetworkBuilderTest {
     }
 
     @Test
+    @DisplayName("Initialisation par défaut des biais à zéro")
+    void testDefaultBiasIsZero() {
+        NeuralNetwork network = new NeuralNetworkBuilder("NN-ZERO-BIAS")
+                .addInputLayer(2)
+                .addHiddenLayer(3, new SigmoidActivation())
+                .addOutputLayer(1, new SigmoidActivation())
+                .withConstantWeights(0.5)
+                .build();
+
+        assertThat(allBiases(network)).containsOnly(0.0);
+    }
+
+    @Test
+    @DisplayName("Initialisation d'un biais constant sur tous les neurones")
+    void testConstantBiasInitialization() {
+        NeuralNetwork network = new NeuralNetworkBuilder("NN-CONSTANT-BIAS")
+                .addInputLayer(2)
+                .addHiddenLayer(3, new IdentityActivation())
+                .addOutputLayer(1, new IdentityActivation())
+                .withConstantWeights(0.5)
+                .withConstantBias(0.25)
+                .build();
+
+        assertThat(allBiases(network)).containsOnly(0.25);
+    }
+
+    @Test
+    @DisplayName("Initialisation pseudo-aléatoire déterministe des biais dans [-1, 1]")
+    void testDeterministicBiasInitialization() {
+        NeuralNetwork first = new NeuralNetworkBuilder("NN-BIAS-A")
+                .addInputLayer(3)
+                .addHiddenLayer(5, new SigmoidActivation())
+                .addOutputLayer(2, new SigmoidActivation())
+                .withDeterministicWeights(7L)
+                .withDeterministicBiases(7L)
+                .build();
+
+        NeuralNetwork second = new NeuralNetworkBuilder("NN-BIAS-B")
+                .addInputLayer(3)
+                .addHiddenLayer(5, new SigmoidActivation())
+                .addOutputLayer(2, new SigmoidActivation())
+                .withDeterministicWeights(7L)
+                .withDeterministicBiases(7L)
+                .build();
+
+        assertThat(allBiases(first)).containsExactlyElementsOf(allBiases(second));
+        assertThat(allBiases(first)).anyMatch(bias -> bias != 0.0);
+        assertThat(allBiases(first)).allMatch(bias -> bias >= -1.0 && bias <= 1.0);
+    }
+
+    @Test
     @DisplayName("Rejet d'une topologie sans couche de sortie")
     void testMissingOutputLayerRejected() {
         NeuralNetworkBuilder builder = new NeuralNetworkBuilder("INVALID-NN")
@@ -71,5 +125,12 @@ class NeuralNetworkBuilderTest {
 
         assertThatThrownBy(() -> builder.addHiddenLayer(-2, new SigmoidActivation()))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static List<Double> allBiases(NeuralNetwork network) {
+        return network.getLayers().stream()
+                .flatMap(layer -> layer.getNeurons().stream())
+                .map(Neuron::getBias)
+                .toList();
     }
 }
