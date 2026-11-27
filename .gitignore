@@ -1,0 +1,42 @@
+# Build & Dependency Artifacts
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+
+# IDE & Editor Configurations
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+*.sublime-project
+*.sublime-workspace
+
+# OS & Environment Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# Examination materials & sensitive assets
+*.pdf
+Examen*
+Examen_Design_Pattern.md
+
+# Internal documentation & academic report (excluded from public repository)
+docs/
+rapport/
+delivery/
+scratch/
